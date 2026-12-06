@@ -301,7 +301,7 @@ html.kb .sheet-foot{padding-bottom:12px}
 
   /* ===== 基本設定 ===== */
   const KEY = 'financial-management.v1';  // 保存場所（前のサイトのデータは読み込まず、まっさらから始める）
-  const APP_VER = '3.0';
+  const APP_VER = '3.1';
   const BACKUP_DAYS = 14;         // これ以上バックアップしていないとお知らせ
   const DAY = 86400000;
 
@@ -615,7 +615,7 @@ html.kb .sheet-foot{padding-bottom:12px}
       const first = data.accounts.length
         ? '口座をタップして「名前・金額を編集」から、今の金額を入れてください。'
         : 'まず「口座」の「追加」から、現金や銀行などの口座と今の金額を入れてください。';
-      banners += `<div class="banner info"><span class="b-txt">${first}前のバックアップがあるなら、右上の設定から戻せます。</span></div>`;
+      banners += `<div class="banner info"><span class="b-txt">${first}バックアップがあれば、右上の設定から戻せます。</span></div>`;
     } else {
       const lb = data.prefs.lastBackup;
       if (!lb || Date.now() - lb > BACKUP_DAYS * DAY) {
@@ -939,7 +939,7 @@ html.kb .sheet-foot{padding-bottom:12px}
       body: `<div class="acc-big${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</div>
 <div class="box">
   <div class="box-title">残高合わせ</div>
-  <p class="hint">財布の中身やアプリに出ている、実際の金額を入れてください。ズレた分を「使途不明」などとして1件で記録して、ぴったりに合わせます。</p>
+  <p class="hint">財布の中身やアプリに出ている、実際の金額を入れてください。ズレた分を「使途不明」などとして1件記録し、残高をぴったり合わせます。</p>
   ${amountBox('fActual', '', { sm: true, placeholder: a.amount.toLocaleString('ja-JP') })}
   <div class="adj-preview" id="adjPreview">実際の金額を入れてください</div>
   <button type="button" class="btn" data-act="reconcile" id="btnReconcile" disabled>合わせる</button>
@@ -1008,7 +1008,7 @@ ${recent.length ? `<div class="entries">${recent.map(entryRow).join('')}</div>` 
   /* --- 口座の並べ替え（↑↓で1つずつ動かす。動かすたびに保存し、閉じたあと「元に戻す」を出す） --- */
   function sortAccBody(movedId) {
     const n = data.accounts.length;
-    return `<p class="hint">右のボタンで、口座を1つずつ上や下へ動かせます。ホームや「払った口座」の並び順になります。</p><div class="rows">${data.accounts.map((a, i) => `<div class="sort-row${a.id === movedId ? ' moved' : ''}"><span class="row-label">${esc(a.label)}</span><span class="amt${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</span><span class="sort-btns"><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="-1" aria-label="${esc(a.label)}を上へ"${i === 0 ? ' disabled' : ''}>${ic('chevUp')}</button><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="1" aria-label="${esc(a.label)}を下へ"${i === n - 1 ? ' disabled' : ''}>${ic('chevDown')}</button></span></div>`).join('')}</div>`;
+    return `<p class="hint">右のボタンで、口座を1つずつ上や下へ動かせます。この順番が、ホームや「払った口座」の並び順になります。</p><div class="rows">${data.accounts.map((a, i) => `<div class="sort-row${a.id === movedId ? ' moved' : ''}"><span class="row-label">${esc(a.label)}</span><span class="amt${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</span><span class="sort-btns"><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="-1" aria-label="${esc(a.label)}を上へ"${i === 0 ? ' disabled' : ''}>${ic('chevUp')}</button><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="1" aria-label="${esc(a.label)}を下へ"${i === n - 1 ? ' disabled' : ''}>${ic('chevDown')}</button></span></div>`).join('')}</div>`;
   }
   function openSortAccounts() {
     if (data.accounts.length < 2) return;
@@ -1049,7 +1049,7 @@ ${recent.length ? `<div class="entries">${recent.map(entryRow).join('')}</div>` 
       body: `<div class="lbl">名前</div><input id="fLabel" class="inp" autocomplete="off" placeholder="${kind === 'in' ? '例：バイト代、お小遣い' : '例：旅行、ライブ'}" value="${esc(p ? p.label : '')}">
 <div class="lbl">金額</div>${amountBox('fAmount', p ? p.amount : '', { sm: true })}
 <div class="lbl">日付</div><div class="row2">${datePick('date', form.date)}<button type="button" class="mini" data-act="dateClear"${form.date ? '' : ' hidden'}>未定にする</button></div>
-${kind === 'out' ? '<p class="hint">日付を入れると「あといくら、週いくらずつ貯めれば間に合うか」が出ます。</p>' : ''}
+${kind === 'out' ? '<p class="hint">日付を入れると、その日までに間に合うかが出ます。足りないときは「あと○円、週○円ずつ」も出ます。</p>' : ''}
 <label class="toggle${form.date ? '' : ' disabled'}" id="repWrap"><input type="checkbox" id="fRepeat"${p && p.repeat ? ' checked' : ''}${form.date ? '' : ' disabled'}><span class="tg"></span><span>毎月くり返す<small>${kind === 'in' ? '受け取ると' : '払うと'}、次の月の分を自動で追加します</small></span></label>
 <div class="lbl">メモ（任意）</div><input id="fMemo" class="inp" autocomplete="off" value="${esc(p ? p.memo : '')}">`,
       foot: p
@@ -1146,7 +1146,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   <p class="hint">最後に保存：${lb ? fmtDateTime(lb) : 'まだありません'}</p>
   <button type="button" class="btn" data-act="export">バックアップを保存</button>
   <label class="btn ghost file-btn">バックアップから復元<input type="file" id="importFile"></label>
-  <p class="hint">保存するときは、共有メニューの「"ファイル"に保存」から iCloud Drive を選ぶのがおすすめ。機種変更しても、そこから戻せます。</p>
+  <p class="hint">保存先は、共有メニューの「"ファイル"に保存」で iCloud Drive を選ぶのがおすすめです。機種変更しても、そこから戻せます。</p>
 </div>
 <div class="lbl">表示</div>
 <div class="seg">${[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => `<button type="button" class="${t === v ? 'on' : ''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div>
@@ -1159,13 +1159,13 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
     openSheet({
       title: '使い方',
       body: `<ol class="help">
-<li><b>使ったら、下の＋で記録</b>カテゴリを選ぶと金額の入力に進みます。「よく使う・最近」のボタンは、タップした瞬間に記録されます。</li>
+<li><b>使ったら、下の＋で記録</b>カテゴリを選ぶと、金額の入力に移ります。「よく使う・最近」のボタンは、押すとすぐ記録されます。</li>
 <li><b>間違えたら「元に戻す」</b>記録や削除のあと、画面の下に数秒出ます。あとからでも、履歴の記録をタップすれば直せます。</li>
-<li><b>チャージや引き出しは「移動」</b>口座の「移動」か、＋の「移動」から。支出には数えません。</li>
-<li><b>たまに財布を数えて「残高合わせ」</b>口座をタップして実際の金額を入れると、ズレを「使途不明」として記録して合わせます。</li>
-<li><b>目標は「予定支出」に日付つきで</b>その日までに間に合うかが出ます。今の残高と、その日までに入る予定収入で計算します（支払日より後の収入は数えません）。間に合わないときは「あと○円、週○円ずつ」も出ます。払ったら「支払」、もらったら「受取」で残高に反映されます。</li>
-<li><b>2週間に1回はバックアップ</b>右上の設定から「"ファイル"に保存」→ iCloud Drive へ。</li>
-<li><b>いつもホーム画面のアイコンから開く</b>Safariで開くと保存場所が別になり、データが空っぽに見えます。</li>
+<li><b>チャージや引き出しは「移動」</b>口座の欄か、＋の画面の「移動」から記録します。支出には数えません。</li>
+<li><b>たまに財布を数えて「残高合わせ」</b>口座をタップして実際の金額を入れると、ズレを「使途不明」として記録し、残高をそろえます。</li>
+<li><b>目標は日付つきの「予定支出」に</b>その日までに間に合うかが出ます。今の残高と、その日までに入る予定収入で判定し、支払日より後の収入は数えません。間に合わないときは「あと○円、週○円ずつ」も出ます。払ったら「支払」、もらったら「受取」を押すと残高に反映されます。</li>
+<li><b>2週間に1回はバックアップ</b>右上の設定で「バックアップを保存」を押し、「"ファイル"に保存」から iCloud Drive を選びます。</li>
+<li><b>いつもホーム画面のアイコンから開く</b>Safariで開くと保存場所が別になり、データが空に見えます。</li>
 </ol>`,
     });
   }
