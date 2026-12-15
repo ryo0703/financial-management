@@ -301,7 +301,7 @@ html.kb .sheet-foot{padding-bottom:12px}
 
   /* ===== 基本設定 ===== */
   const KEY = 'financial-management.v1';  // 保存場所（前のサイトのデータは読み込まず、まっさらから始める）
-  const APP_VER = '3.1';
+  const APP_VER = '3.2';
   const BACKUP_DAYS = 14;         // これ以上バックアップしていないとお知らせ
   const DAY = 86400000;
 
@@ -460,8 +460,9 @@ html.kb .sheet-foot{padding-bottom:12px}
     return fresh();
   }
 
+  let saveSeq = 0;  // 保存のたびに増える（同期の途中で手元が変わったかを見分ける）
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (_) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); saveSeq += 1; syncAfterSave(); return true; } catch (_) {
       toast('保存できませんでした。端末の空き容量を確認してください');
       return false;
     }
@@ -474,6 +475,172 @@ html.kb .sheet-foot{padding-bottom:12px}
   let form = null;      // いま開いているシートの入力内容
   let undoFn = null;
   let toastTimer = null;
+
+  /* ===== スプレッドシート同期（Apps Script の中継） =====
+     ・中継のURLは、この端末にだけ保存する（バックアップのファイルには入れない）
+     ・前回の同期からの差分（追加・変更・削除）だけを送り、最新の全データを受け取って置き換える
+     ・口座はスプレッドシートでは「基準額」（＝残高から記録の合計を引いた額）で持つ。
+       ウィジェットが記録を足しても、残高は「基準額＋記録の合計」なのでずれない */
+  const SYNC_URL = KEY + '.syncUrl', SYNC_BASE = KEY + '.syncBase', SYNC_LAST = KEY + '.syncLast';
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (_) { return false; } };
+  const sync = { url: lsGet(SYNC_URL) || '', base: null, busy: false, timer: null, quietUntil: 0, applying: false, waiting: false, last: num(lsGet(SYNC_LAST)) || null, err: '' };
+  try { sync.base = JSON.parse(lsGet(SYNC_BASE) || 'null'); } catch (_) { sync.base = null; }
+  const SYNC_EMPTY = { accounts: [], plans: [], records: [] };
+  const isSyncUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
+
+  /* 記録が口座ごとに残高をいくら動かしたか（applyEntry と同じ決まり） */
+  function effectsOf(list) {
+    const m = {};
+    const add = (id, v) => { if (id != null && id !== '') m[id] = (m[id] || 0) + v; };
+    for (const h of list) {
+      if (h.kind === 'out') add(h.acc, -h.amount);
+      else if (h.kind === 'in' || h.kind === 'adj') add(h.acc, h.amount);
+      else if (h.kind === 'move') { add(h.from, -h.amount); add(h.to, h.amount); }
+    }
+    return m;
+  }
+  const planWire = (p, kind) => ({ id: p.id, kind, label: p.label, amount: p.amount, date: p.date || '', repeat: !!p.repeat, day: p.day || 0, memo: p.memo || '', acc: p.acc || '' });
+  function toWire(d) {
+    const eff = effectsOf(d.history);
+    return {
+      accounts: d.accounts.map((a, i) => ({ id: a.id, label: a.label, base: a.amount - (eff[a.id] || 0), order: i })),
+      plans: [...d.incomes.map((p) => planWire(p, 'in')), ...d.expenses.map((p) => planWire(p, 'out'))],
+      records: d.history.map((h) => ({ id: h.id, ts: h.ts, date: h.date, kind: h.kind, amount: h.amount, acc: h.acc || '', from: h.from || '', to: h.to || '', cat: h.cat || '', memo: h.memo || '' })),
+    };
+  }
+  function diffWire(cur, base) {
+    const out = {};
+    for (const k of ['accounts', 'plans', 'records']) {
+      const old = new Map(arr(base && base[k]).map((x) => [x.id, JSON.stringify(x)]));
+      const seen = new Set(), upsert = [];
+      for (const x of cur[k]) { seen.add(x.id); if (old.get(x.id) !== JSON.stringify(x)) upsert.push(x); }
+      const remove = [...old.keys()].filter((id) => !seen.has(id));
+      if (upsert.length || remove.length) out[k] = { upsert, remove };
+    }
+    return out;
+  }
+  function replaceFromWire(w) {
+    const history = arr(w.records)
+      .filter((h) => h && isYMD(h.date) && ['out', 'in', 'move', 'adj'].includes(h.kind))
+      .map((h) => ({ id: str(h.id), ts: num(h.ts) || Date.now(), date: h.date, kind: h.kind, amount: num(h.amount), acc: h.acc ? str(h.acc) : null, from: h.from ? str(h.from) : null, to: h.to ? str(h.to) : null, cat: str(h.cat), memo: str(h.memo) }));
+    const eff = effectsOf(history);
+    data.accounts = arr(w.accounts).map((a, i) => ({ a, i }))
+      .sort((x, y) => num(x.a.order) - num(y.a.order) || x.i - y.i)
+      .map(({ a }) => ({ id: str(a.id), label: str(a.label), amount: num(a.base) + (eff[str(a.id)] || 0) }));
+    const plan = (p) => { const date = isYMD(p.date) ? p.date : ''; return { id: str(p.id), label: str(p.label), amount: Math.max(0, num(p.amount)), date, repeat: !!p.repeat && !!date, day: date ? num(p.day) || dateOf(date).getDate() : null, memo: str(p.memo), acc: p.acc ? str(p.acc) : null }; };
+    data.incomes = arr(w.plans).filter((p) => p && p.kind === 'in').map(plan);
+    data.expenses = arr(w.plans).filter((p) => p && p.kind !== 'in').map(plan);
+    data.history = history;
+  }
+  function errText(err) {
+    if (err && err.name === 'AbortError') return '時間切れになりました';
+    if (err && err.name === 'TypeError') return 'ネットにつながっていないか、URLが違います';
+    return (err && err.message) || 'わからないエラー';
+  }
+  async function syncPost(url, changes) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 30000) : null;
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'sync', changes: changes || null }), signal: ctl ? ctl.signal : undefined });
+      let j = null;
+      try { j = await res.json(); } catch (_) { throw new Error('中継の返事が読めません。デプロイの「アクセスできるユーザー」が「全員」か確認してください'); }
+      if (!j || !j.ok || !j.state) throw new Error(j && j.error === 'busy' ? '混み合っています。少しあとでもう一度' : (j && j.error) || '中継から正しい返事がありません');
+      return j.state;
+    } finally { if (timer) clearTimeout(timer); }
+  }
+  function storeBase() { lsSet(SYNC_BASE, sync.base ? JSON.stringify(sync.base) : null); }
+  function adoptServer(state) {
+    sync.applying = true;
+    try {
+      replaceFromWire(state);
+      sync.base = toWire(data);
+      storeBase();
+      save();
+    } finally { sync.applying = false; }
+    sync.last = Date.now(); lsSet(SYNC_LAST, String(sync.last));
+    sync.err = '';
+  }
+  function syncAfterSave() {
+    if (sync.applying || !sync.url) return;
+    sync.quietUntil = Date.now() + 7000;  // 「元に戻す」が出ているあいだ（6秒）は送らない
+    scheduleSync(7200);
+  }
+  function scheduleSync(ms) {
+    if (!sync.url) return;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(() => { runSync(false); }, ms);
+  }
+  async function runSync(force) {
+    if (!sync.url || !sync.base || sync.busy) return;
+    const blocked = () => form && !(force && form.type === 'settings');
+    if (blocked() || document.hidden) { sync.waiting = true; return; }  // 入力中・裏にいるあいだは待つ
+    if (!force && Date.now() < sync.quietUntil) { scheduleSync(sync.quietUntil - Date.now() + 200); return; }
+    sync.busy = true;
+    const seq = saveSeq, url = sync.url;
+    try {
+      const state = await syncPost(url, diffWire(toWire(data), sync.base));
+      if (url !== sync.url) return;  // 途中で同期をやめたとき
+      if (seq !== saveSeq || blocked()) { scheduleSync(1500); return; }  // 送った分は届いている。手元が変わったので、もう一度
+      adoptServer(state);
+      render();
+    } catch (err) {
+      sync.err = errText(err);
+      if (!force) scheduleSync(120000);
+      if (!form) render();
+    } finally { sync.busy = false; }
+  }
+  async function syncNow() {
+    if (!sync.url) return;
+    sync.quietUntil = 0;
+    await runSync(true);
+    if (form && form.type === 'settings') openSettings();
+    toast(sync.err ? '同期できませんでした：' + sync.err : '同期しました');
+  }
+  async function connectSync() {
+    const inp = $('#fSyncUrl', sheetEl());
+    const url = ((inp && inp.value) || '').trim();
+    if (!isSyncUrl(url)) { if (inp) flash(inp); toast('「https://script.google.com/macros/s/…/exec」の形のURLを入れてください'); return; }
+    const btn = $('[data-act="syncConnect"]', sheetEl());
+    if (btn) { btn.disabled = true; btn.textContent = 'つないでいます…'; }
+    let state;
+    try { state = await syncPost(url, null); } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'つなぐ'; }
+      toast('つなげませんでした：' + errText(err));
+      return;
+    }
+    const begin = () => { sync.url = url; lsSet(SYNC_URL, url); sync.err = ''; };
+    if (!state.accounts.length && !state.plans.length && !state.records.length) {
+      // スプレッドシートが空：この端末のデータをすべて送る
+      begin(); sync.base = SYNC_EMPTY; storeBase(); sync.quietUntil = 0;
+      closeSheet(); toast('つなぎました。今のデータをスプレッドシートに送ります');
+      runSync(false);
+      return;
+    }
+    const go = () => {
+      try { localStorage.setItem(KEY + '.before-sync', JSON.stringify(data)); } catch (_) { /* 退避できなくても続ける */ }
+      begin(); adoptServer(state); render(); toast('スプレッドシートのデータを読み込みました');
+    };
+    if (isEmpty()) { closeSheet(); go(); return; }
+    confirmSheet({
+      title: 'スプレッドシートとつなぐ',
+      msg: `スプレッドシートには、すでにデータがあります（口座${state.accounts.length}件・予定${state.plans.length}件・記録${state.records.length}件）。\nこの端末のデータを、スプレッドシートの内容に置き換えます。今の端末のデータは、念のため端末の中に退避します。`,
+      ok: '置き換えてつなぐ', danger: false, onOk: go,
+    });
+  }
+  function disconnectSync() {
+    confirmSheet({
+      title: '同期をやめる',
+      msg: 'スプレッドシートとの同期をやめます。この端末のデータもスプレッドシートも、そのまま残ります。',
+      ok: '同期をやめる', danger: true,
+      onOk: () => {
+        clearTimeout(sync.timer);
+        Object.assign(sync, { url: '', base: null, err: '', last: null, waiting: false });
+        lsSet(SYNC_URL, null); lsSet(SYNC_BASE, null); lsSet(SYNC_LAST, null);
+        render(); toast('同期をやめました');
+      },
+    });
+  }
 
   const acct = (id) => data.accounts.find((a) => a.id === id);
   const accName = (id) => (acct(id) ? acct(id).label : '削除した口座');
@@ -610,6 +777,9 @@ html.kb .sheet-foot{padding-bottom:12px}
     let banners = '';
     if (data.prefs.migratedAt && !data.prefs.introSeen) {
       banners += `<div class="banner info"><span class="b-txt">新しくなりました。前のデータはそのまま引き継いでいます。</span><button type="button" class="b-btn" data-act="introHelp">使い方</button><button type="button" class="b-x" data-act="introClose" aria-label="閉じる">${ic('x')}</button></div>`;
+    }
+    if (sync.url && sync.err) {
+      banners += `<div class="banner"><i class="dot warn"></i><span class="b-txt">スプレッドシートと同期できていません（${esc(sync.err)}）</span><button type="button" class="b-btn" data-act="syncNow">再試行</button></div>`;
     }
     if (isEmpty()) {
       const first = data.accounts.length
@@ -810,6 +980,7 @@ html.kb .sheet-foot{padding-bottom:12px}
     document.documentElement.classList.remove('lock');
     form = null;
     if (f && f.type === 'sortAcc') sortDone(f.before);
+    if (sync.waiting) { sync.waiting = false; scheduleSync(800); }
   }
   function flash(sel) {
     const el = typeof sel === 'string' ? $(sel, sheetEl()) : sel;
@@ -1148,6 +1319,16 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   <label class="btn ghost file-btn">バックアップから復元<input type="file" id="importFile"></label>
   <p class="hint">保存先は、共有メニューの「"ファイル"に保存」で iCloud Drive を選ぶのがおすすめです。機種変更しても、そこから戻せます。</p>
 </div>
+<div class="box">
+  <div class="box-title">スプレッドシート同期</div>
+  ${sync.url
+    ? `<p class="hint">${sync.err ? '同期できていません：' + esc(sync.err) : sync.last ? '最後に同期：' + fmtDateTime(sync.last) : 'つながっています'}</p>
+  <button type="button" class="btn" data-act="syncNow">今すぐ同期</button>
+  <button type="button" class="btn ghost" data-act="syncOff">同期をやめる</button>`
+    : `<p class="hint">Googleスプレッドシートに置いた中継（Apps Script）のURLを入れると、記録や予定がスプレッドシートにも入り、ウィジェットと同じデータを使えます。URLはこの端末にだけ保存します。</p>
+  <input id="fSyncUrl" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+  <button type="button" class="btn mt" data-act="syncConnect">つなぐ</button>`}
+</div>
 <div class="lbl">表示</div>
 <div class="seg">${[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => `<button type="button" class="${t === v ? 'on' : ''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div>
 <button type="button" class="btn ghost mt" data-act="help">使い方を見る</button>
@@ -1165,6 +1346,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
 <li><b>たまに財布を数えて「残高合わせ」</b>口座をタップして実際の金額を入れると、ズレを「使途不明」として記録し、残高をそろえます。</li>
 <li><b>目標は日付つきの「予定支出」に</b>その日までに間に合うかが出ます。今の残高と、その日までに入る予定収入で判定し、支払日より後の収入は数えません。間に合わないときは「あと○円、週○円ずつ」も出ます。払ったら「支払」、もらったら「受取」を押すと残高に反映されます。</li>
 <li><b>2週間に1回はバックアップ</b>右上の設定で「バックアップを保存」を押し、「"ファイル"に保存」から iCloud Drive を選びます。</li>
+<li><b>スプレッドシートと同期できる</b>設定で中継のURLを入れると、記録・予定・口座が自動でスプレッドシートにも入ります。ウィジェットで記録した分も、アプリを開くと取り込まれます。</li>
 <li><b>いつもホーム画面のアイコンから開く</b>Safariで開くと保存場所が別になり、データが空に見えます。</li>
 </ol>`,
     });
@@ -1214,7 +1396,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
     const summary = `口座${d.accounts.length}件・予定${d.incomes.length + d.expenses.length}件・記録${d.history.length}件`;
     confirmSheet({
       title: 'バックアップから復元',
-      msg: `${when ? fmtDateTime(when) + ' に保存した' : 'この'}データ（${summary}）で、今のデータを置き換えます。`,
+      msg: `${when ? fmtDateTime(when) + ' に保存した' : 'この'}データ（${summary}）で、今のデータを置き換えます。${sync.url ? '\nスプレッドシートも、この内容に置き換わります。' : ''}`,
       ok: '復元する', danger: false,
       onOk: () => {
         try { localStorage.setItem(KEY + '.before-restore', JSON.stringify(data)); } catch (_) { /* 退避できなくても続ける */ }
@@ -1331,6 +1513,9 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
       case 'introHelp': data.prefs.introSeen = true; save(); render(); openHelp(); break;
       case 'introClose': data.prefs.introSeen = true; save(); render(); break;
       case 'export': exportBackup(); break;
+      case 'syncConnect': connectSync(); break;
+      case 'syncNow': syncNow(); break;
+      case 'syncOff': disconnectSync(); break;
       case 'theme':
         data.prefs.theme = el.dataset.v; save(); applyTheme();
         $$('[data-act="theme"]', root).forEach((b) => b.classList.toggle('on', b === el));
@@ -1393,7 +1578,11 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
       setTimeout(() => { try { t.scrollIntoView({ block: 'nearest' }); } catch (_) { /* 古い端末 */ } }, 350);
     }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !form) render(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !form) render();
+    if (!document.hidden && sync.url) scheduleSync(sync.waiting ? 300 : 1500);
+  });
+  window.addEventListener('online', () => { if (sync.url) scheduleSync(500); });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', fitViewport);
     window.visualViewport.addEventListener('scroll', fitViewport);
@@ -1403,6 +1592,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   applyTheme();
   fitViewport();
   render();
+  if (sync.url && sync.base) scheduleSync(600);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) { /* 非対応 */ }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
