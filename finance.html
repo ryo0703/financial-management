@@ -214,11 +214,6 @@ html.kb .sheet-foot{padding-bottom:12px}
 .adj-preview.neg{color:var(--neg)}
 .adj-preview.pos,.adj-preview.ok{color:var(--pos)}
 .confirm-msg{font-size:15px;line-height:1.7;white-space:pre-line;margin:8px 0 4px}
-.file-btn{position:relative;overflow:hidden}
-.file-btn input{position:absolute;width:1px;height:1px;opacity:0;left:0;top:0}
-.help{padding-left:1.3em;margin-top:8px}
-.help li{font-size:14px;line-height:1.7;margin-bottom:12px}
-.help b{display:block;font-weight:600}
 .ver{text-align:center;font-size:12px;color:var(--muted);margin-top:16px}
 .err{animation:shake .32s var(--ease);border-color:var(--neg)!important}
 @keyframes shake{25%,75%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
@@ -301,8 +296,7 @@ html.kb .sheet-foot{padding-bottom:12px}
 
   /* ===== 基本設定 ===== */
   const KEY = 'financial-management.v1';  // 保存場所（前のサイトのデータは読み込まず、まっさらから始める）
-  const APP_VER = '3.2';
-  const BACKUP_DAYS = 14;         // これ以上バックアップしていないとお知らせ
+  const APP_VER = '3.3';
   const DAY = 86400000;
 
   const OUT_CATS = [['食事', 'food'], ['コンビニ', 'store'], ['交通', 'train'], ['遊び', 'game'], ['旅行', 'plane'], ['趣味', 'music'], ['服・美容', 'shirt'], ['勉強', 'book'], ['プレゼント', 'gift'], ['その他', 'more']];
@@ -477,7 +471,7 @@ html.kb .sheet-foot{padding-bottom:12px}
   let toastTimer = null;
 
   /* ===== スプレッドシート同期（Apps Script の中継） =====
-     ・中継のURLは、この端末にだけ保存する（バックアップのファイルには入れない）
+     ・中継のURLは、この端末にだけ保存する（data には入れない）
      ・前回の同期からの差分（追加・変更・削除）だけを送り、最新の全データを受け取って置き換える
      ・口座はスプレッドシートでは「基準額」（＝残高から記録の合計を引いた額）で持つ。
        ウィジェットが記録を足しても、残高は「基準額＋記録の合計」なのでずれない */
@@ -775,32 +769,17 @@ html.kb .sheet-foot{padding-bottom:12px}
     }
 
     let banners = '';
-    if (data.prefs.migratedAt && !data.prefs.introSeen) {
-      banners += `<div class="banner info"><span class="b-txt">新しくなりました。前のデータはそのまま引き継いでいます。</span><button type="button" class="b-btn" data-act="introHelp">使い方</button><button type="button" class="b-x" data-act="introClose" aria-label="閉じる">${ic('x')}</button></div>`;
-    }
     if (sync.url && sync.err) {
       banners += `<div class="banner"><i class="dot warn"></i><span class="b-txt">スプレッドシートと同期できていません（${esc(sync.err)}）</span><button type="button" class="b-btn" data-act="syncNow">再試行</button></div>`;
-    }
-    if (isEmpty()) {
-      const first = data.accounts.length
-        ? '口座をタップして「名前・金額を編集」から、今の金額を入れてください。'
-        : 'まず「口座」の「追加」から、現金や銀行などの口座と今の金額を入れてください。';
-      banners += `<div class="banner info"><span class="b-txt">${first}バックアップがあれば、右上の設定から戻せます。</span></div>`;
-    } else {
-      const lb = data.prefs.lastBackup;
-      if (!lb || Date.now() - lb > BACKUP_DAYS * DAY) {
-        const txt = lb ? `前回のバックアップから${Math.floor((Date.now() - lb) / DAY)}日たちました` : 'まだバックアップがありません';
-        banners += `<div class="banner"><i class="dot warn"></i><span class="b-txt">${txt}</span><button type="button" class="b-btn" data-act="export">保存する</button></div>`;
-      }
     }
 
     const accRows = data.accounts.length
       ? data.accounts.map((a) => `<button type="button" class="row" data-act="account" data-id="${esc(a.id)}"><span class="row-label">${esc(a.label)}</span><span class="row-right"><span class="amt${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</span>${ic('chevron', 'chev')}</span></button>`).join('')
-      : '<div class="empty">口座がありません。「追加」から作れます。</div>';
+      : '<div class="empty">口座がありません</div>';
 
     const plist = (list, kind) => {
       const rows = sortPlan(list).map((p) => planRow(p, kind, pj)).join('');
-      return rows || `<div class="empty">${kind === 'in' ? 'なし' : 'なし。日付つきで追加すると、あといくら必要かが出ます。'}</div>`;
+      return rows || '<div class="empty">なし</div>';
     };
 
     return `
@@ -849,7 +828,7 @@ html.kb .sheet-foot{padding-bottom:12px}
     const meta = `${p.date ? mdw(p.date) : '日付未定'}${rel ? '　' + rel : ''}${p.memo ? `（${esc(p.memo)}）` : ''}`;
     let st = '';
     if (kind === 'out') st = statusHTML(pj.st[p.id], d);
-    else if (d !== null && d < 0) st = '<span class="st"><i class="dot warn"></i><span>予定日を過ぎています。受け取ったら「受取」を押してください</span></span>';
+    else if (d !== null && d < 0) st = '<span class="st"><i class="dot warn"></i><span>予定日を過ぎています</span></span>';
     return `<div class="prow">
   <button type="button" class="prow-main" data-act="editPlan" data-kind="${kind}" data-id="${esc(p.id)}">
     <span class="p-label">${esc(p.label)}${p.repeat ? '<span class="rep">毎月</span>' : ''}</span>
@@ -869,7 +848,7 @@ html.kb .sheet-foot{padding-bottom:12px}
     const sub = (t) => `<span class="st-sub">${t}</span>`;
     const st = (cls, t) => `<span class="st"><i class="dot ${cls}"></i><span>${t}</span></span>`;
     if (s.short <= 0) {
-      if (d !== null && d < 0) return st('warn', '予定日を過ぎています。払ったら「支払」を押してください');
+      if (d !== null && d < 0) return st('warn', '予定日を過ぎています');
       if (d === null) return st('ok', '今の残高で払えます');
       return st('ok', `間に合う（払ったあと残り ${yenNW(s.after)}）`);
     }
@@ -884,7 +863,6 @@ html.kb .sheet-foot{padding-bottom:12px}
       const pace = Math.ceil(s.short / weeks / 10) * 10;
       h = st('warn', `このままだと間に合いません。あと ${need} 必要`) + sub(`週${yenNW(pace)}ずつ貯めれば間に合います`);
     }
-    if (s.nextIn) h += sub(`${md(s.nextIn.date)}の「${esc(s.nextIn.label)}」+${yen(s.nextIn.amount)} は、支払日より後なので間に合いません`);
     return h;
   }
 
@@ -935,9 +913,9 @@ html.kb .sheet-foot{padding-bottom:12px}
   <div class="month-nav"><button type="button" data-act="month" data-d="-1" aria-label="前の月">${ic('back')}</button><span>${y}年${m}月</span><button type="button" data-act="month" data-d="1" aria-label="次の月"${histMonth >= cur ? ' disabled' : ''}>${ic('chevron')}</button></div>
   <div class="hist-sum"><div><span>支出</span><b>${yen(st.tout)}</b></div><div><span>収入</span><b>${yen(st.tin)}</b></div></div>
 </section>
-  <section class="section"><div class="sec-head"><span class="sec-title">月ごとの支出</span><span class="sec-note">棒をタップで切り替え</span></div>${chartSVG()}</section>
-  <section class="section"><div class="sec-head"><span class="sec-title">${m}月のカテゴリ別</span></div>${cats || '<div class="empty">この月の支出はまだありません。</div>'}</section>
-  <section class="section"><div class="sec-head"><span class="sec-title">${m}月の記録</span><span class="sec-note">${list.length}件</span></div>${groups || '<div class="empty">記録がありません。下の＋から記録できます。</div>'}</section>
+  <section class="section"><div class="sec-head"><span class="sec-title">月ごとの支出</span></div>${chartSVG()}</section>
+  <section class="section"><div class="sec-head"><span class="sec-title">${m}月のカテゴリ別</span></div>${cats || '<div class="empty">なし</div>'}</section>
+  <section class="section"><div class="sec-head"><span class="sec-title">${m}月の記録</span><span class="sec-note">${list.length}件</span></div>${groups || '<div class="empty">なし</div>'}</section>
 </div>`;
   }
 
@@ -1017,11 +995,10 @@ html.kb .sheet-foot{padding-bottom:12px}
     if (k === 'move') {
       h += `<div class="lbl">金額</div>${amountBox('fAmount', f.amount)}`;
       h += `<div class="lbl">どこから</div>${accChips('from', f.from)}<div class="lbl">どこへ</div>${accChips('to', f.to)}`;
-      h += '<p class="hint">チャージやATMでの引き出しは「移動」。支出には数えません。</p>';
     } else {
       f.quick = f.id ? [] : frequent(k);
       if (f.quick.length) {
-        h += `<div class="lbl">よく使う・最近　<small>タップですぐ記録</small></div><div class="quick">${f.quick.map((q, i) => `<button type="button" class="qchip" data-act="quick" data-i="${i}"><span class="q-t">${catIcon(q.cat, k)}<em>${esc(q.memo || q.cat)}</em></span><b>${yen(q.amount)}</b><small>${esc(accName(q.acc))}</small></button>`).join('')}</div>`;
+        h += `<div class="lbl">よく使う・最近</div><div class="quick">${f.quick.map((q, i) => `<button type="button" class="qchip" data-act="quick" data-i="${i}"><span class="q-t">${catIcon(q.cat, k)}<em>${esc(q.memo || q.cat)}</em></span><b>${yen(q.amount)}</b><small>${esc(accName(q.acc))}</small></button>`).join('')}</div>`;
       }
       h += `<div class="lbl">カテゴリ</div>${catGrid(k, f.cat)}`;
       h += `<div class="lbl">金額</div>${amountBox('fAmount', f.amount)}`;
@@ -1110,7 +1087,6 @@ html.kb .sheet-foot{padding-bottom:12px}
       body: `<div class="acc-big${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</div>
 <div class="box">
   <div class="box-title">残高合わせ</div>
-  <p class="hint">財布の中身やアプリに出ている、実際の金額を入れてください。ズレた分を「使途不明」などとして1件記録し、残高をぴったり合わせます。</p>
   ${amountBox('fActual', '', { sm: true, placeholder: a.amount.toLocaleString('ja-JP') })}
   <div class="adj-preview" id="adjPreview">実際の金額を入れてください</div>
   <button type="button" class="btn" data-act="reconcile" id="btnReconcile" disabled>合わせる</button>
@@ -1149,8 +1125,7 @@ ${recent.length ? `<div class="entries">${recent.map(entryRow).join('')}</div>` 
     openSheet({
       title: a ? '口座を編集' : '口座を追加', cls: 'k-acc',
       body: `<div class="lbl">名前</div><input id="fLabel" class="inp" autocomplete="off" placeholder="例：現金、Suica、〇〇銀行" value="${esc(a ? a.label : '')}">
-<div class="lbl">${a ? '金額' : '今の金額'}</div>${amountBox('fAmount', a ? a.amount : '', { sm: true, signed: true })}
-<p class="hint">${a ? 'ここで金額を変えても履歴には残りません（打ち間違いの修正用）。ふだんのズレは「残高合わせ」で直すのがおすすめです。' : 'カードの未払いや借りているお金は「±」でマイナスにできます。'}</p>`,
+<div class="lbl">${a ? '金額' : '今の金額'}</div>${amountBox('fAmount', a ? a.amount : '', { sm: true, signed: true })}`,
       foot: `<button type="button" class="btn" data-act="submitAccount">${a ? '保存する' : '追加する'}</button>`,
       focus: a ? null : '#fLabel',
     });
@@ -1179,7 +1154,7 @@ ${recent.length ? `<div class="entries">${recent.map(entryRow).join('')}</div>` 
   /* --- 口座の並べ替え（↑↓で1つずつ動かす。動かすたびに保存し、閉じたあと「元に戻す」を出す） --- */
   function sortAccBody(movedId) {
     const n = data.accounts.length;
-    return `<p class="hint">右のボタンで、口座を1つずつ上や下へ動かせます。この順番が、ホームや「払った口座」の並び順になります。</p><div class="rows">${data.accounts.map((a, i) => `<div class="sort-row${a.id === movedId ? ' moved' : ''}"><span class="row-label">${esc(a.label)}</span><span class="amt${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</span><span class="sort-btns"><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="-1" aria-label="${esc(a.label)}を上へ"${i === 0 ? ' disabled' : ''}>${ic('chevUp')}</button><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="1" aria-label="${esc(a.label)}を下へ"${i === n - 1 ? ' disabled' : ''}>${ic('chevDown')}</button></span></div>`).join('')}</div>`;
+    return `<div class="rows">${data.accounts.map((a, i) => `<div class="sort-row${a.id === movedId ? ' moved' : ''}"><span class="row-label">${esc(a.label)}</span><span class="amt${a.amount < 0 ? ' neg' : ''}">${yen(a.amount)}</span><span class="sort-btns"><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="-1" aria-label="${esc(a.label)}を上へ"${i === 0 ? ' disabled' : ''}>${ic('chevUp')}</button><button type="button" class="sort-btn" data-act="moveAcc" data-id="${esc(a.id)}" data-d="1" aria-label="${esc(a.label)}を下へ"${i === n - 1 ? ' disabled' : ''}>${ic('chevDown')}</button></span></div>`).join('')}</div>`;
   }
   function openSortAccounts() {
     if (data.accounts.length < 2) return;
@@ -1220,8 +1195,7 @@ ${recent.length ? `<div class="entries">${recent.map(entryRow).join('')}</div>` 
       body: `<div class="lbl">名前</div><input id="fLabel" class="inp" autocomplete="off" placeholder="${kind === 'in' ? '例：バイト代、お小遣い' : '例：旅行、ライブ'}" value="${esc(p ? p.label : '')}">
 <div class="lbl">金額</div>${amountBox('fAmount', p ? p.amount : '', { sm: true })}
 <div class="lbl">日付</div><div class="row2">${datePick('date', form.date)}<button type="button" class="mini" data-act="dateClear"${form.date ? '' : ' hidden'}>未定にする</button></div>
-${kind === 'out' ? '<p class="hint">日付を入れると、その日までに間に合うかが出ます。足りないときは「あと○円、週○円ずつ」も出ます。</p>' : ''}
-<label class="toggle${form.date ? '' : ' disabled'}" id="repWrap"><input type="checkbox" id="fRepeat"${p && p.repeat ? ' checked' : ''}${form.date ? '' : ' disabled'}><span class="tg"></span><span>毎月くり返す<small>${kind === 'in' ? '受け取ると' : '払うと'}、次の月の分を自動で追加します</small></span></label>
+<label class="toggle${form.date ? '' : ' disabled'}" id="repWrap"><input type="checkbox" id="fRepeat"${p && p.repeat ? ' checked' : ''}${form.date ? '' : ' disabled'}><span class="tg"></span><span>毎月くり返す</span></label>
 <div class="lbl">メモ（任意）</div><input id="fMemo" class="inp" autocomplete="off" value="${esc(p ? p.memo : '')}">`,
       foot: p
         ? '<div class="foot-row"><button type="button" class="btn ghost danger" data-act="delPlan">削除</button><button type="button" class="btn" data-act="submitPlan">保存する</button></div>'
@@ -1298,7 +1272,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
     });
   }
 
-  /* --- 確認・設定・使い方 --- */
+  /* --- 確認・設定 --- */
   function confirmSheet({ title, msg, ok, danger, onOk }) {
     form = { type: 'confirm', onOk };
     openSheet({
@@ -1309,100 +1283,21 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   }
   function openSettings() {
     form = { type: 'settings' };
-    const lb = data.prefs.lastBackup, t = data.prefs.theme || 'auto';
+    const t = data.prefs.theme || 'auto';
     openSheet({
       title: '設定',
       body: `<div class="box">
-  <div class="box-title">バックアップ</div>
-  <p class="hint">最後に保存：${lb ? fmtDateTime(lb) : 'まだありません'}</p>
-  <button type="button" class="btn" data-act="export">バックアップを保存</button>
-  <label class="btn ghost file-btn">バックアップから復元<input type="file" id="importFile"></label>
-  <p class="hint">保存先は、共有メニューの「"ファイル"に保存」で iCloud Drive を選ぶのがおすすめです。機種変更しても、そこから戻せます。</p>
-</div>
-<div class="box">
   <div class="box-title">スプレッドシート同期</div>
   ${sync.url
     ? `<p class="hint">${sync.err ? '同期できていません：' + esc(sync.err) : sync.last ? '最後に同期：' + fmtDateTime(sync.last) : 'つながっています'}</p>
   <button type="button" class="btn" data-act="syncNow">今すぐ同期</button>
   <button type="button" class="btn ghost" data-act="syncOff">同期をやめる</button>`
-    : `<p class="hint">Googleスプレッドシートに置いた中継（Apps Script）のURLを入れると、記録や予定がスプレッドシートにも入り、ウィジェットと同じデータを使えます。URLはこの端末にだけ保存します。</p>
-  <input id="fSyncUrl" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+    : `<input id="fSyncUrl" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継のURL（…/exec）">
   <button type="button" class="btn mt" data-act="syncConnect">つなぐ</button>`}
 </div>
 <div class="lbl">表示</div>
 <div class="seg">${[['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => `<button type="button" class="${t === v ? 'on' : ''}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div>
-<button type="button" class="btn ghost mt" data-act="help">使い方を見る</button>
 <p class="ver">資金管理 v${APP_VER}</p>`,
-    });
-  }
-  function openHelp() {
-    form = { type: 'help' };
-    openSheet({
-      title: '使い方',
-      body: `<ol class="help">
-<li><b>使ったら、下の＋で記録</b>カテゴリを選ぶと、金額の入力に移ります。「よく使う・最近」のボタンは、押すとすぐ記録されます。</li>
-<li><b>間違えたら「元に戻す」</b>記録や削除のあと、画面の下に数秒出ます。あとからでも、履歴の記録をタップすれば直せます。</li>
-<li><b>チャージや引き出しは「移動」</b>口座の欄か、＋の画面の「移動」から記録します。支出には数えません。</li>
-<li><b>たまに財布を数えて「残高合わせ」</b>口座をタップして実際の金額を入れると、ズレを「使途不明」として記録し、残高をそろえます。</li>
-<li><b>目標は日付つきの「予定支出」に</b>その日までに間に合うかが出ます。今の残高と、その日までに入る予定収入で判定し、支払日より後の収入は数えません。間に合わないときは「あと○円、週○円ずつ」も出ます。払ったら「支払」、もらったら「受取」を押すと残高に反映されます。</li>
-<li><b>2週間に1回はバックアップ</b>右上の設定で「バックアップを保存」を押し、「"ファイル"に保存」から iCloud Drive を選びます。</li>
-<li><b>スプレッドシートと同期できる</b>設定で中継のURLを入れると、記録・予定・口座が自動でスプレッドシートにも入ります。ウィジェットで記録した分も、アプリを開くと取り込まれます。</li>
-<li><b>いつもホーム画面のアイコンから開く</b>Safariで開くと保存場所が別になり、データが空に見えます。</li>
-</ol>`,
-    });
-  }
-
-  /* --- バックアップ --- */
-  function download(text, name) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-  function exportBackup() {
-    const now = new Date();
-    const json = JSON.stringify({ app: 'shikin-kanri', version: 2, exportedAt: now.toISOString(), data }, null, 1);
-    const name = `資金管理_${ymdOf(now).replace(/-/g, '')}.json`;
-    const done = () => {
-      data.prefs.lastBackup = Date.now();
-      save(); render();
-      if (form && form.type === 'settings') openSettings();
-      toast('バックアップを保存しました');
-    };
-    let file = null;
-    if (navigator.canShare) {
-      for (const type of ['application/json', 'text/plain']) {
-        try { const f = new File([json], name, { type }); if (navigator.canShare({ files: [f] })) { file = f; break; } } catch (_) { /* 次を試す */ }
-      }
-    }
-    if (file) {
-      navigator.share({ files: [file] }).then(done).catch((err) => {
-        if (err && err.name === 'AbortError') return; // 共有をやめたとき
-        download(json, name); done();
-      });
-    } else {
-      download(json, name); done();
-    }
-  }
-  async function handleImport(file) {
-    if (!file) return;
-    let obj;
-    try { obj = JSON.parse(await file.text()); } catch (_) { toast('読み込めませんでした。バックアップのファイルか確認してください'); return; }
-    let d;
-    const src = obj && obj.data && (obj.app === 'shikin-kanri' || obj.version) ? obj.data : obj;
-    try { d = normalize(src); } catch (_) { toast('このファイルは資金管理のバックアップではないようです'); return; }
-    const when = obj && obj.exportedAt ? Date.parse(obj.exportedAt) : null;
-    const summary = `口座${d.accounts.length}件・予定${d.incomes.length + d.expenses.length}件・記録${d.history.length}件`;
-    confirmSheet({
-      title: 'バックアップから復元',
-      msg: `${when ? fmtDateTime(when) + ' に保存した' : 'この'}データ（${summary}）で、今のデータを置き換えます。${sync.url ? '\nスプレッドシートも、この内容に置き換わります。' : ''}`,
-      ok: '復元する', danger: false,
-      onOk: () => {
-        try { localStorage.setItem(KEY + '.before-restore', JSON.stringify(data)); } catch (_) { /* 退避できなくても続ける */ }
-        const prefs = Object.assign({}, data.prefs, { lastBackup: when || Date.now(), introSeen: true, migratedAt: data.prefs.migratedAt || d.prefs.migratedAt });
-        commit('復元しました', () => { data = Object.assign(d, { prefs }); });
-      },
     });
   }
 
@@ -1507,12 +1402,8 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
       case 'tab': tab = el.dataset.tab; window.scrollTo(0, 0); render(); break;
       case 'record': openRecord({ kind: kind || 'out' }); break;
       case 'settings': openSettings(); break;
-      case 'help': openHelp(); break;
       case 'close': closeSheet(); break;
       case 'undo': if (undoFn) { const f = undoFn; hideToast(); f(); } break;
-      case 'introHelp': data.prefs.introSeen = true; save(); render(); openHelp(); break;
-      case 'introClose': data.prefs.introSeen = true; save(); render(); break;
-      case 'export': exportBackup(); break;
       case 'syncConnect': connectSync(); break;
       case 'syncNow': syncNow(); break;
       case 'syncOff': disconnectSync(); break;
@@ -1563,7 +1454,6 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.classList.contains('date-in')) onDateChange(el);
-    if (el.id === 'importFile') { const f = el.files && el.files[0]; el.value = ''; handleImport(f); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !form || !e.target.matches('.sheet input')) return;
@@ -1578,10 +1468,13 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
       setTimeout(() => { try { t.scrollIntoView({ block: 'nearest' }); } catch (_) { /* 古い端末 */ } }, 350);
     }
   });
+  // アプリを開くたび（ホーム画面から戻ったときも）に同期する
+  const syncOnOpen = () => { if (sync.url && sync.base) { sync.quietUntil = 0; scheduleSync(300); } };
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !form) render();
-    if (!document.hidden && sync.url) scheduleSync(sync.waiting ? 300 : 1500);
+    if (!document.hidden) syncOnOpen();
   });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) syncOnOpen(); });
   window.addEventListener('online', () => { if (sync.url) scheduleSync(500); });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', fitViewport);
@@ -1592,7 +1485,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
   applyTheme();
   fitViewport();
   render();
-  if (sync.url && sync.base) scheduleSync(600);
+  if (sync.url && sync.base) runSync(false);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) { /* 非対応 */ }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
