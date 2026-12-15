@@ -80,7 +80,6 @@ svg.i{width:18px;height:18px;flex:none;display:block;fill:none;stroke:currentCol
 .month-card b{font-size:17px;font-weight:500}
 svg.chev{width:16px;height:16px;color:var(--faint)}
 .section{background:var(--card);border-radius:16px;padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow),0 0 0 1px var(--line)}
-.section.summary{padding:16px}
 .sec-head{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px;margin-bottom:4px}
 .sec-title{font-size:13px;font-weight:500;color:var(--sub)}
 .sec-note{font-size:12px;color:var(--muted)}
@@ -125,10 +124,7 @@ svg.chev{width:16px;height:16px;color:var(--faint)}
 .sort-btn:disabled{opacity:.3}
 
 /* 下のメニュー */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;align-items:center;padding:8px max(32px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(32px,env(safe-area-inset-left));background:var(--tabbar);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-top:1px solid var(--line)}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;font-size:11px;font-weight:500;color:var(--muted)}
-.tab svg.i{width:24px;height:24px}
-.tab.on{color:var(--accent)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;align-items:center;padding:8px max(32px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(32px,env(safe-area-inset-left));background:var(--tabbar);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-top:1px solid var(--line)}
 .fab{flex:none;width:56px;height:56px;margin:-24px 24px 0;border-radius:50%;display:grid;place-items:center;color:var(--btn-ink);background:var(--btn-bg);box-shadow:0 4px 12px rgba(16,24,40,.18);border:4px solid var(--bg)}
 .fab svg.i{width:24px;height:24px;stroke-width:2}
 
@@ -209,6 +205,10 @@ html.kb .sheet-foot{padding-bottom:12px}
 .hint{font-size:13px;color:var(--muted);line-height:1.65;margin:8px 0 12px}
 .acc-big{font-size:32px;font-weight:500;letter-spacing:-.01em;margin:0 0 8px}
 .acc-big.neg{color:var(--neg)}
+.acc-big.pos{color:var(--pos)}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.kv span:first-child{color:var(--sub);flex:none}
+.kv span:last-child{text-align:right;overflow-wrap:anywhere}
 .adj-preview{font-size:13px;color:var(--muted);margin:12px 0}
 .adj-preview b{font-weight:500}
 .adj-preview.neg{color:var(--neg)}
@@ -218,35 +218,7 @@ html.kb .sheet-foot{padding-bottom:12px}
 .err{animation:shake .32s var(--ease);border-color:var(--neg)!important}
 @keyframes shake{25%,75%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 
-/* 履歴 */
-.month-nav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
-.month-nav button{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--raised);color:var(--sub)}
-.month-nav button svg.i{width:20px;height:20px}
-.month-nav button:disabled{opacity:.35}
-.month-nav span{font-size:17px;font-weight:600}
-.hist-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.hist-sum div{background:var(--raised);border-radius:8px;padding:12px}
-.hist-sum span{display:block;font-size:13px;color:var(--sub)}
-.hist-sum b{font-size:20px;font-weight:500}
-.chart{width:100%;height:auto;display:block;margin-top:4px}
-.chart .b{fill:var(--bar)}
-.chart .sel .b{fill:var(--bar-sel)}
-.chart .base{stroke:var(--line2);stroke-width:1}
-.chart text{text-anchor:middle}
-.chart .v{font-size:10px;fill:var(--muted)}
-.chart .m{font-size:11px;fill:var(--muted)}
-.chart .sel .v,.chart .sel .m{fill:var(--ink);font-weight:600}
-.chart g{cursor:pointer}
-.cat-row{display:flex;align-items:center;gap:12px;padding:8px 0}
-.cat-e{width:24px;display:grid;place-items:center;flex:none;color:var(--sub)}
-.cat-e svg.i{width:20px;height:20px}
-.cat-main{flex:1;min-width:0}
-.cat-top{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
-.cat-top span+span{font-weight:500}
-.cat-bar{height:6px;background:var(--raised);border-radius:3px;overflow:hidden}
-.cat-bar i{display:block;height:100%;border-radius:3px;background:var(--bar-strong)}
-.cat-bar.unk i{background:var(--neg)}
-.cat-pct{width:40px;text-align:right;font-size:12px;color:var(--muted);flex:none}
+/* 記録 */
 .day{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:16px 0 4px}
 .entries>*+*{border-top:1px solid var(--line)}
 .entry{display:flex;align-items:center;gap:12px;width:100%;padding:8px 0;text-align:left}
@@ -273,16 +245,8 @@ html.kb .sheet-foot{padding-bottom:12px}
 <main id="app"></main>
 
 <nav class="tabbar" aria-label="メニュー">
-  <button type="button" class="tab on" data-act="tab" data-tab="home">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-    <span>ホーム</span>
-  </button>
   <button type="button" class="fab" data-act="record" aria-label="記録する">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-  </button>
-  <button type="button" class="tab" data-act="tab" data-tab="history">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-    <span>履歴</span>
   </button>
 </nav>
 
@@ -296,7 +260,7 @@ html.kb .sheet-foot{padding-bottom:12px}
 
   /* ===== 基本設定 ===== */
   const KEY = 'financial-management.v1';  // 保存場所（前のサイトのデータは読み込まず、まっさらから始める）
-  const APP_VER = '3.3';
+  const APP_VER = '3.4';
   const DAY = 86400000;
 
   const OUT_CATS = [['食事', 'food'], ['コンビニ', 'store'], ['交通', 'train'], ['遊び', 'game'], ['旅行', 'plane'], ['趣味', 'music'], ['服・美容', 'shirt'], ['勉強', 'book'], ['プレゼント', 'gift'], ['その他', 'more']];
@@ -464,8 +428,6 @@ html.kb .sheet-foot{padding-bottom:12px}
 
   /* ===== 状態 ===== */
   let data = load();
-  let tab = 'home';
-  let histMonth = today().slice(0, 7);
   let form = null;      // いま開いているシートの入力内容
   let undoFn = null;
   let toastTimer = null;
@@ -745,8 +707,7 @@ html.kb .sheet-foot{padding-bottom:12px}
   const sheetEl = () => $('#sheet');
 
   function render() {
-    app.innerHTML = tab === 'home' ? homeHTML() : historyHTML();
-    $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    app.innerHTML = homeHTML();
   }
 
   function homeHTML() {
@@ -754,6 +715,7 @@ html.kb .sheet-foot{padding-bottom:12px}
     const net = B - E;
     const pj = projection();
     const ms = monthStats(today().slice(0, 7));
+    const recent = newestFirst(data.history).slice(0, RECENT_N);
 
     let status = '', stCls = 'bad';
     if (pj.first) {
@@ -795,7 +757,7 @@ html.kb .sheet-foot{padding-bottom:12px}
     ${status ? `<div class="net-status"><i class="dot ${stCls}"></i><span>${status}</span></div>` : ''}
   </section>
   ${banners}
-  <button type="button" class="month-card" data-act="tab" data-tab="history"><span class="mc-l">${new Date().getMonth() + 1}月の支出</span><b>${yen(ms.tout)}</b>${ic('chevron', 'chev')}</button>
+  <button type="button" class="month-card" data-act="allEntries"><span class="mc-l">${new Date().getMonth() + 1}月の支出</span><b>${yen(ms.tout)}</b>${ic('chevron', 'chev')}</button>
 
   <section class="section">
     <div class="sec-head"><span class="sec-title">口座</span><span class="sec-btns">${data.accounts.length > 1 ? `<button type="button" class="add-btn" data-act="sortAcc">${ic('sort')}並べ替え</button>` : ''}<button type="button" class="add-btn" data-act="record" data-kind="move">${ic('move')}移動</button><button type="button" class="add-btn" data-act="addAccount">${ic('plus')}追加</button></span></div>
@@ -813,6 +775,11 @@ html.kb .sheet-foot{padding-bottom:12px}
     <div class="sec-head"><span class="sec-title">予定支出・目標</span><button type="button" class="add-btn" data-act="addPlan" data-kind="out">${ic('plus')}追加</button></div>
     <div class="rows">${plist(data.expenses, 'out')}</div>
     ${E ? `<div class="total-row"><span class="total-label">予定支出の合計</span><span class="total-amount">−${yen(E)}</span></div>` : ''}
+  </section>
+
+  <section class="section">
+    <div class="sec-head"><span class="sec-title">最近の記録</span>${data.history.length > RECENT_N ? '<button type="button" class="add-btn" data-act="allEntries">すべて</button>' : ''}</div>
+    ${recent.length ? `<div class="entries">${recent.map((h) => entryRow(h, true)).join('')}</div>` : '<div class="empty">なし</div>'}
   </section>
 </div>`;
   }
@@ -866,74 +833,56 @@ html.kb .sheet-foot{padding-bottom:12px}
     return h;
   }
 
-  function entryRow(h) {
-    let icon, title, sub, amt, cls;
-    if (h.kind === 'move') {
-      icon = ic('move'); title = h.memo || '移動'; sub = `${accName(h.from)} → ${accName(h.to)}`; amt = yen(h.amount); cls = 'mv';
-    } else if (h.kind === 'adj') {
-      icon = catIcon(h.cat, 'out'); title = h.amount < 0 ? '使途不明' : '増えた分'; sub = `残高合わせ／${accName(h.acc)}`; amt = yenSigned(h.amount); cls = h.amount < 0 ? 'neg' : 'pos';
-    } else {
-      icon = catIcon(h.cat, h.kind); title = h.memo || h.cat || (h.kind === 'out' ? '支出' : '収入');
-      sub = h.memo && h.memo !== h.cat ? `${h.cat || 'その他'}／${accName(h.acc)}` : accName(h.acc);
-      amt = (h.kind === 'out' ? '−' : '+') + yen(h.amount); cls = h.kind === 'out' ? 'neg' : 'pos';
-    }
-    return `<button type="button" class="entry" data-act="entry" data-id="${esc(h.id)}"><span class="e-ic">${icon}</span><span class="e-main"><span class="e-t">${esc(title)}</span><span class="e-s">${esc(sub)}</span></span><span class="e-a ${cls}">${amt}</span></button>`;
+  /* ===== 記録 ===== */
+  const RECENT_N = 3;  // ホームに出す最近の記録の件数
+  const newestFirst = (list) => [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
+
+  // 記録1件の見せ方（一覧の1行と、詳細の画面で同じものを使う）
+  function entryView(h) {
+    if (h.kind === 'move') return { icon: ic('move'), title: h.memo || '移動', sub: `${accName(h.from)} → ${accName(h.to)}`, amt: yen(h.amount), cls: 'mv' };
+    if (h.kind === 'adj') return { icon: catIcon(h.cat, 'out'), title: h.amount < 0 ? '使途不明' : '増えた分', sub: `残高合わせ／${accName(h.acc)}`, amt: yenSigned(h.amount), cls: h.amount < 0 ? 'neg' : 'pos' };
+    return {
+      icon: catIcon(h.cat, h.kind), title: h.memo || h.cat || (h.kind === 'out' ? '支出' : '収入'),
+      sub: h.memo && h.memo !== h.cat ? `${h.cat || 'その他'}／${accName(h.acc)}` : accName(h.acc),
+      amt: (h.kind === 'out' ? '−' : '+') + yen(h.amount), cls: h.kind === 'out' ? 'neg' : 'pos',
+    };
+  }
+  function entryRow(h, withDate = false) {
+    const v = entryView(h), sub = withDate ? `${md(h.date)}　${v.sub}` : v.sub;
+    return `<button type="button" class="entry" data-act="entry" data-id="${esc(h.id)}"><span class="e-ic">${v.icon}</span><span class="e-main"><span class="e-t">${esc(v.title)}</span><span class="e-s">${esc(sub)}</span></span><span class="e-a ${v.cls}">${v.amt}</span></button>`;
   }
 
-  function historyHTML() {
-    const st = monthStats(histMonth);
-    const cur = today().slice(0, 7);
-    const [y, m] = histMonth.split('-').map(Number);
-    const list = data.history
-      .filter((h) => h.date.startsWith(histMonth))
-      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
-
-    const days = [];
-    for (const h of list) {
-      const last = days[days.length - 1];
-      if (last && last.date === h.date) last.items.push(h); else days.push({ date: h.date, items: [h] });
+  // すべての記録：月ごとにまとめ、見出しにその月の支出の合計
+  function openAllEntries() {
+    form = { type: 'allEntries' };
+    const months = [];
+    for (const h of newestFirst(data.history)) {
+      const ym = h.date.slice(0, 7), last = months[months.length - 1];
+      if (last && last.ym === ym) last.items.push(h); else months.push({ ym, items: [h] });
     }
-    const groups = days.map((g) => {
-      const out = g.items.reduce((s, h) => s + (h.kind === 'out' ? h.amount : h.kind === 'adj' && h.amount < 0 ? -h.amount : 0), 0);
-      return `<div class="day"><span>${mdw(g.date)}</span>${out ? `<span>−${yen(out)}</span>` : ''}</div><div class="entries">${g.items.map(entryRow).join('')}</div>`;
+    const body = months.map((g) => {
+      const [y, m] = g.ym.split('-').map(Number), out = monthStats(g.ym).tout;
+      return `<div class="day"><span>${y}年${m}月</span>${out ? `<span>支出 ${yen(out)}</span>` : ''}</div><div class="entries">${g.items.map((h) => entryRow(h, true)).join('')}</div>`;
     }).join('');
-
-    const cats = Object.entries(st.out).sort((a, b) => b[1] - a[1]).map(([c, v]) => {
-      const pct = (v / st.tout) * 100;
-      return `<div class="cat-row"><span class="cat-e">${catIcon(c, 'out')}</span><div class="cat-main"><div class="cat-top"><span>${esc(c)}</span><span>${yen(v)}</span></div><div class="cat-bar${c === '使途不明' ? ' unk' : ''}"><i style="width:${pct.toFixed(1)}%"></i></div></div><span class="cat-pct">${Math.round(pct)}%</span></div>`;
-    }).join('');
-
-    return `
-<header class="top">
-  <div><p class="top-date">${mdw(today())}</p><h1>履歴</h1></div>
-  <button type="button" class="icon-btn" data-act="settings" aria-label="設定">${GEAR}</button>
-</header>
-<div class="content">
-<section class="section summary">
-  <div class="month-nav"><button type="button" data-act="month" data-d="-1" aria-label="前の月">${ic('back')}</button><span>${y}年${m}月</span><button type="button" data-act="month" data-d="1" aria-label="次の月"${histMonth >= cur ? ' disabled' : ''}>${ic('chevron')}</button></div>
-  <div class="hist-sum"><div><span>支出</span><b>${yen(st.tout)}</b></div><div><span>収入</span><b>${yen(st.tin)}</b></div></div>
-</section>
-  <section class="section"><div class="sec-head"><span class="sec-title">月ごとの支出</span></div>${chartSVG()}</section>
-  <section class="section"><div class="sec-head"><span class="sec-title">${m}月のカテゴリ別</span></div>${cats || '<div class="empty">なし</div>'}</section>
-  <section class="section"><div class="sec-head"><span class="sec-title">${m}月の記録</span><span class="sec-note">${list.length}件</span></div>${groups || '<div class="empty">なし</div>'}</section>
-</div>`;
+    openSheet({ title: '記録', body: body || '<div class="empty">なし</div>' });
   }
 
-  function chartSVG() {
-    const cur = today().slice(0, 7);
-    const end = histMonth > shiftMonth(cur, -6) ? cur : histMonth;
-    const months = Array.from({ length: 6 }, (_, i) => shiftMonth(end, i - 5));
-    const vals = months.map((mm) => monthStats(mm).tout);
-    const max = Math.max(...vals, 1);
-    const W = 330, H = 156, T = 22, BM = 24, slot = W / 6, bw = 28;
-    const bars = months.map((mm, i) => {
-      const v = vals[i];
-      const h = v ? Math.max(4, Math.round(((H - T - BM) * v) / max)) : 0;
-      const x = slot * i + (slot - bw) / 2;
-      const y = H - BM - h;
-      return `<g class="${mm === histMonth ? 'sel' : ''}" data-act="pickMonth" data-m="${mm}"><rect x="${slot * i}" y="0" width="${slot}" height="${H}" fill="transparent"/>${h ? `<rect class="b" x="${x}" y="${y}" width="${bw}" height="${h}" rx="4"/>` : ''}<text class="v" x="${x + bw / 2}" y="${(h ? y : H - BM) - 6}">${v ? yenShort(v) : '0'}</text><text class="m" x="${x + bw / 2}" y="${H - 6}">${+mm.slice(5)}月</text></g>`;
-    }).join('');
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="月ごとの支出のグラフ"><line class="base" x1="0" y1="${H - BM + 0.5}" x2="${W}" y2="${H - BM + 0.5}"/>${bars}</svg>`;
+  // 記録の詳細
+  function openEntryDetail(id, fromAll) {
+    const h = data.history.find((x) => x.id === id);
+    if (!h) return;
+    form = { type: 'entryDetail', id, fromAll };
+    const v = entryView(h);
+    const kv = (k, val) => (val ? `<div class="kv"><span>${k}</span><span>${esc(val)}</span></div>` : '');
+    const kind = { out: '支出', in: '収入', move: '移動', adj: '残高合わせ' }[h.kind];
+    const acc = h.kind === 'move' ? `${accName(h.from)} → ${accName(h.to)}` : accName(h.acc);
+    const cat = h.kind === 'move' ? '' : h.kind === 'adj' ? (h.amount < 0 ? '使途不明' : '増えた分') : h.cat || 'その他';
+    openSheet({
+      title: v.title, cls: 'k-' + (h.kind === 'in' ? 'in' : h.kind === 'move' ? 'move' : 'out'),
+      body: `<div class="acc-big${v.cls === 'pos' ? ' pos' : ''}">${v.amt}</div>
+${kv('日付', mdw(h.date))}${kv('種類', kind)}${kv('カテゴリ', cat)}${kv(h.kind === 'move' ? '移動' : '口座', acc)}${kv('メモ', h.memo && h.memo !== cat ? h.memo : '')}${kv('記録した日時', h.ts ? fmtDateTime(h.ts) : '')}`,
+      foot: `<div class="foot-row">${fromAll ? '<button type="button" class="btn ghost" data-act="allEntries">一覧へ</button>' : ''}${h.kind === 'adj' ? '' : '<button type="button" class="btn ghost" data-act="editEntry">編集</button>'}<button type="button" class="btn ghost danger" data-act="delEntry">削除</button></div>`,
+    });
   }
 
   /* ===== シート（下から出る画面） ===== */
@@ -1060,17 +1009,6 @@ html.kb .sheet-foot{padding-bottom:12px}
     const e = { kind: form.kind, amount: q.amount, acc: q.acc, from: null, to: null, cat: q.cat, memo: q.memo, date: today() };
     closeSheet();
     commit(recordMsg(e), () => addEntry(e));
-  }
-  function openEntry(id) {
-    const h = data.history.find((x) => x.id === id);
-    if (!h) return;
-    if (h.kind !== 'adj') { openRecord({ edit: id }); return; }
-    confirmSheet({
-      title: '残高合わせの記録',
-      msg: `${mdw(h.date)}　${accName(h.acc)}\n${h.amount < 0 ? '使途不明' : '増えた分'} ${yenSigned(h.amount)}\n\n削除すると、口座の残高もこの分だけ元に戻ります。`,
-      ok: '削除する', danger: true,
-      onOk: () => commit('記録を削除しました', () => removeEntry(id)),
-    });
   }
 
   /* --- 口座 --- */
@@ -1399,7 +1337,6 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
     if (!el || el.disabled) return;
     const { act, id, kind } = el.dataset;
     switch (act) {
-      case 'tab': tab = el.dataset.tab; window.scrollTo(0, 0); render(); break;
       case 'record': openRecord({ kind: kind || 'out' }); break;
       case 'settings': openSettings(); break;
       case 'close': closeSheet(); break;
@@ -1411,13 +1348,8 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
         data.prefs.theme = el.dataset.v; save(); applyTheme();
         $$('[data-act="theme"]', root).forEach((b) => b.classList.toggle('on', b === el));
         break;
-      case 'month': {
-        const cur = today().slice(0, 7);
-        const m = shiftMonth(histMonth, +el.dataset.d);
-        histMonth = m > cur ? cur : m;
-        render(); break;
-      }
-      case 'pickMonth': histMonth = el.dataset.m; render(); break;
+      case 'allEntries': openAllEntries(); break;
+      case 'editEntry': if (form && form.id) openRecord({ edit: form.id }); break;
       case 'account': openAccount(id); break;
       case 'addAccount': openAccountForm(null); break;
       case 'sortAcc': openSortAccounts(); break;
@@ -1438,7 +1370,7 @@ ${next ? `<p class="hint">次の分（${mdw(next)}）を自動で追加します
       case 'flipSign': flipSign(el); break;
       case 'quick': quickRecord(+el.dataset.i); break;
       case 'submitRecord': submitRecord(); break;
-      case 'entry': openEntry(id); break;
+      case 'entry': openEntryDetail(id, !!(form && form.type === 'allEntries')); break;
       case 'delEntry': { const hid = form && form.id; closeSheet(); if (hid) commit('記録を削除しました', () => removeEntry(hid)); break; }
       case 'confirmOk': { const fn = form && form.onOk; closeSheet(); if (fn) fn(); break; }
       default: break;
